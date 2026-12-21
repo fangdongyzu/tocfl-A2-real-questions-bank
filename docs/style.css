@@ -261,6 +261,8 @@ h2 { font-size: 19px; font-weight: 720; letter-spacing: -0.027em; line-height: 1
 }
 .footer-brand { color: #4c5770; font-weight: 680; }
 .source-credit { flex-basis: 100%; line-height: 1.55; }
+.source-credit h2 { margin-bottom: 5px; color: var(--ink); font-size: 13px; }
+.source-credit p + p { margin-top: 5px; }
 .source-credit a { color: var(--primary-dark); }
 
 .exam-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 26px; }

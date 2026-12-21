@@ -43,4 +43,6 @@ Commit the rebuilt `docs/` and push to the publishing branch. The hosted site's 
 
 ## Acknowledgement
 
-The questions, answer keys, and listening audio come from the Steering Committee for the Test Of Proficiency–Huayu (SC-TOP). [Official TOCFL study resources](https://tocfl.edu.tw/tocfl/index.php/exam/study_resources/page/7)
+The questions, answer keys, and audio come from the publicly released question bank provided by the Steering Committee for the Test Of Proficiency–Huayu (SC-TOP). [Official TOCFL study resources](https://tocfl.edu.tw/tocfl/index.php/exam/study_resources/page/7)
+
+This site is for non-profit study and practice. The copyright contact and takedown statement are in the footer of the [published site](https://fangdongyzu.github.io/tocfl-A2-real-questions-bank/).
