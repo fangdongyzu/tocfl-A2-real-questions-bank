@@ -42,8 +42,8 @@ PARTS = {
     "reading": [
         ("r-picture", "Picture Description", "看圖釋義", "R", 3),
         ("r-sentence", "Sentence Comprehension", "單句理解", "R", 3),
-        ("r-comprehension", "Reading Comprehension", "短文閱讀", "R", 4),
         ("r-gap", "Gap Filling", "選詞填空", "R", 3),
+        ("r-comprehension", "Reading Comprehension", "短文閱讀", "R", 4),
     ],
 }
 # Row boundaries measured on 495px-high previews of the supplied gap-filling pages.
