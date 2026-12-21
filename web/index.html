@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8fc">
+  <title>TOCFL A2 Real Questions Bank</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./" aria-label="TOCFL Practice home">
+        <span class="brand-mark" lang="zh-Hant" aria-hidden="true">文</span>
+        <span>TOCFL <strong>Practice</strong></span>
+      </a>
+      <div class="header-actions">
+        <a id="lookup-link" class="text-button lookup-link" href="#lookup"><span data-icon="search"></span> Question lookup</a>
+        <span class="level"><span class="level-dot"></span> Band A</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section id="setup" aria-labelledby="setup-title">
+      <div class="introduction">
+        <h1 id="setup-title" tabindex="-1">Build your mock exam</h1>
+        <p>Choose Listening or Reading, then set the parts and question counts you want to practice.</p>
+      </div>
+
+      <div class="layout">
+        <div class="main-column">
+          <section class="skill-section" aria-labelledby="skill-title">
+            <h2 id="skill-title">Exam skill</h2>
+            <div id="skills" class="skill-options" role="group" aria-labelledby="skill-title"></div>
+          </section>
+          <section class="panel parts-panel" aria-labelledby="parts-title">
+            <div class="panel-heading">
+              <h2 id="parts-title">Exam parts</h2>
+              <button id="toggle-parts" class="text-button" type="button" disabled>Select all</button>
+            </div>
+            <div class="part-headings" aria-hidden="true"><span>Part</span><span>Questions</span></div>
+            <div id="parts"><p class="loading" role="status">Loading the question bank…</p></div>
+          </section>
+        </div>
+
+        <aside class="panel summary" aria-labelledby="summary-title">
+          <div class="summary-heading">
+            <div id="summary-icon" class="icon-tile"></div>
+            <div>
+              <h2 id="summary-title">Your mock exam</h2>
+              <p id="summary-mode">Exam summary</p>
+            </div>
+          </div>
+          <ul id="summary-parts" class="summary-parts"></ul>
+          <div class="setup-actions">
+            <div class="total">
+              <span>Total questions</span>
+              <strong id="summary-total" aria-live="polite">0</strong>
+            </div>
+            <button id="start-exam" class="button primary start-button" type="button" disabled>
+              <span>Start mock exam</span><span data-icon="arrow-right"></span>
+            </button>
+          </div>
+          <p class="summary-note"><span data-icon="shuffle"></span> A fresh random draw each time.</p>
+        </aside>
+      </div>
+      <p id="setup-error" class="notice" role="alert" hidden></p>
+    </section>
+
+    <section id="exam" aria-labelledby="exam-title" hidden>
+      <div class="exam-top">
+        <button id="back-setup" class="text-button back-link" type="button"><span data-icon="arrow-left"></span> Exam setup</button>
+        <form id="pdf-form" action="/api/pdf" method="post" target="_blank" rel="noopener">
+          <input id="pdf-selection" type="hidden" name="selection">
+          <button class="button secondary" type="submit"><span data-icon="printer"></span> Print / save PDF</button>
+        </form>
+      </div>
+      <p id="pdf-error" class="notice" role="alert" hidden></p>
+      <div class="exam-heading introduction">
+        <h1 id="exam-title" tabindex="-1"></h1>
+        <p id="exam-subtitle"></p>
+      </div>
+
+      <div id="results" class="exam-results" hidden>
+        <div class="result-banner">
+          <div>
+            <h2>Exam results</h2>
+            <p id="result-details"></p>
+          </div>
+          <strong id="result-score"></strong>
+        </div>
+        <div class="result-actions">
+          <button id="new-test" class="button primary" type="button">Take a new test <span data-icon="arrow-right"></span></button>
+        </div>
+      </div>
+
+      <div class="layout exam-layout">
+        <aside class="panel navigator" aria-labelledby="navigator-title">
+          <div class="navigator-title">
+            <h2 id="navigator-title">Questions</h2>
+            <p id="exam-progress" aria-live="polite"></p>
+            <button id="toggle-question-nav" class="button secondary" type="button" aria-controls="navigator-body" aria-expanded="false">
+              <span data-icon="chevron-down"></span><span class="visually-hidden">Question list</span>
+            </button>
+          </div>
+          <progress id="progress-bar" aria-label="Exam progress" value="0" max="1"></progress>
+          <div id="navigator-body">
+            <div id="question-nav" class="question-nav"></div>
+            <button id="submit-exam" type="button" class="button secondary finish-button">Finish exam</button>
+            <p id="exam-error" class="notice" role="alert" hidden></p>
+          </div>
+        </aside>
+
+        <section class="panel question-panel" aria-labelledby="question-title">
+          <div class="question-heading">
+            <div>
+              <p id="question-part" class="question-part"></p>
+              <h2 id="question-title" tabindex="-1"><span id="question-label"></span> <span class="question-code">| <code id="question-code"></code></span></h2>
+            </div>
+            <span id="question-step" class="question-step"></span>
+          </div>
+          <div id="audio-panel" class="audio-panel" hidden>
+            <div class="audio-label"><span data-icon="headphones"></span> Question audio</div>
+            <audio id="question-audio" controls preload="metadata" aria-label="Question audio"></audio>
+            <p id="audio-error" class="notice" role="alert" hidden>Audio could not load. Reopen this question to try again.</p>
+          </div>
+          <div id="media-panel" class="question-media" aria-busy="false">
+            <p id="media-status" role="status"></p>
+            <img id="question-image" alt="" hidden>
+            <button class="button secondary media-enlarge" type="button" hidden><span data-icon="expand"></span> Enlarge image</button>
+          </div>
+          <div id="answers" class="answers"></div>
+          <div class="exam-controls">
+            <button id="previous-question" class="button secondary" type="button"><span data-icon="arrow-left"></span> Previous</button>
+            <button id="next-question" class="button primary" type="button"><span id="next-label">Next</span><span data-icon="arrow-right"></span></button>
+          </div>
+        </section>
+
+      </div>
+    </section>
+    <section id="lookup-view" class="lookup-view" aria-labelledby="lookup-title" hidden>
+      <div class="introduction">
+        <a id="lookup-back" class="text-button back-link" href="#"><span data-icon="arrow-left"></span> <span id="lookup-back-label">Back to practice</span></a>
+        <h1 id="lookup-title" tabindex="-1">Question lookup</h1>
+        <p>Find a question and its correct answer using the original question code.</p>
+      </div>
+      <form id="lookup-form" class="panel lookup-form" role="search">
+        <label for="lookup-query">Question code</label>
+        <div class="lookup-field">
+          <input id="lookup-query" type="search" placeholder="e.g. Q00092200" spellcheck="false" autocapitalize="characters" enterkeyhint="search" maxlength="24" required>
+          <button class="button primary" type="submit"><span data-icon="search"></span> Find question</button>
+        </div>
+        <p id="lookup-status" class="lookup-status" role="status" hidden></p>
+      </form>
+      <div id="lookup-results" class="lookup-results"></div>
+    </section>
+    <footer class="page-footer">
+      <span class="footer-brand">TOCFL Practice</span>
+      <span>Question bank · <span lang="zh-Hant">入門級</span></span>
+      <p class="source-credit">Question bank, answers, and audio provided by the Steering Committee for the Test Of Proficiency–Huayu (SC-TOP). <a href="https://tocfl.edu.tw/tocfl/index.php/exam/study_resources/page/7">Official TOCFL study resources</a></p>
+    </footer>
+  </main>
+
+  <template id="lookup-card">
+    <article class="panel question-panel">
+      <div class="question-heading">
+        <div>
+          <p class="question-part"></p>
+          <h2 class="lookup-result-code"></h2>
+        </div>
+      </div>
+      <div class="audio-panel" hidden>
+        <div class="audio-label"><span data-icon="headphones"></span> Question audio</div>
+        <audio controls preload="metadata" aria-label="Question audio"></audio>
+        <p class="notice" role="alert" hidden>Audio could not load. Search again to retry.</p>
+      </div>
+      <div class="question-media" aria-busy="false">
+        <p role="status"></p>
+        <img alt="" hidden>
+        <button class="button secondary media-enlarge" type="button" hidden><span data-icon="expand"></span> Enlarge image</button>
+      </div>
+      <details class="lookup-answer">
+        <summary><span class="lookup-answer-show">Show</span><span class="lookup-answer-hide">Hide</span> answer</summary>
+        <div class="lookup-answer-panel">
+          <h3></h3>
+          <ul class="lookup-answer-list"></ul>
+        </div>
+      </details>
+    </article>
+  </template>
+
+  <dialog id="image-dialog" aria-labelledby="image-dialog-title">
+    <div class="image-dialog-header">
+      <h2 id="image-dialog-title">Question image</h2>
+      <div>
+        <button id="zoom-image" class="button secondary" type="button" aria-controls="image-scroll">Zoom in</button>
+        <form method="dialog"><button class="button secondary" autofocus>Close</button></form>
+      </div>
+    </div>
+    <div id="image-scroll" class="image-scroll" tabindex="0" aria-label="Question image viewport">
+      <img id="enlarged-image" alt="">
+    </div>
+  </dialog>
+
+  <dialog id="finish-dialog" aria-labelledby="finish-title">
+    <form method="dialog">
+      <h2 id="finish-title">Finish this exam?</h2>
+      <p id="finish-message"></p>
+      <div class="dialog-buttons">
+        <button class="button secondary" value="cancel" autofocus>Keep practicing</button>
+        <button class="button primary" value="submit">Submit answers</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
