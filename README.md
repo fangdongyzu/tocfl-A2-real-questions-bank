@@ -1,16 +1,14 @@
 # TOCFL Practice
 
-The **TOCFL A2 Real Questions Bank** is an independent practice site built using the publicly released 入門級 materials.
+**TOCFL Practice** is an independent study site with two question banks, **A1入門級公開考題** and **模擬題庫Band A**.
 
-Double-click **Start TOCFL Practice.cmd** to open the local site. Keep the server window open while you practice. The site reads from `Desktop\TOCFL A2 Questions Base` by default.
+Open the [GitHub Pages site](https://fangdongyzu.github.io/tocfl-A2-real-questions-bank/) or double-click **Start TOCFL Practice.cmd** to run the bundled site locally. Keep the server window open while you practice locally.
 
-The question IDs in the supplied folder match the 入門級 worksheet in each index. The site and PDFs use Band A.
+Select a bank and Listening or Reading, then choose the parts and question counts. Every mock exam samples the selected parts without repeats. Gap Filling and Paragraph Completion count individual blanks. For a shared Band A sheet, follow the listed blank numbers.
 
-Select Listening or Reading, check the parts you want to include, and set a question count for each part. Every mock exam samples the selected parts without repeats. Gap Filling counts individual blanks and shows their shared illustration.
+Use **Print / save PDF** to export the current draw with its question numbers and source codes. Use the audio controls to listen, and open **Listening transcript** to read the script. Band A uses the official scripts. A1 transcripts are automatic and may contain errors. Select **Finish exam** to score your answers and review the answer key.
 
-Use **Print / save PDF** from the exam to open the entire draw with question numbers and source codes. Short questions share A4 pages. The PDF viewer can print or save it. Play listening tracks on the exam page. Select **Finish exam** to score your answers and review the answer key.
-
-Open **Question lookup** and enter a code such as `Q00092200` to see the original question and the audio for Listening questions. Select **Show answer** below the question to reveal the answer.
+Open **Question lookup** and enter an original code such as `Q00092200` or a short Chinese phrase. Phrase results use available question text and listening transcripts. Search either bank or both. Listening results include audio and a transcript. Select **Show answer** to reveal the answer.
 
 ## Use a phone or tablet
 
@@ -27,22 +25,22 @@ python -m pip install -r requirements.txt
 python server.py --open
 ```
 
-Pass `--bank "C:\path\to\TOCFL A2 Questions Base"` if you moved the folder. The terminal server listens on `127.0.0.1:8765` by default. The Windows launcher chooses a free local port.
+The local server uses `Desktop\TOCFL A2 Questions Base` for A1 when the folder is available and falls back to the bundled bank otherwise. Pass `--bank "C:\path\to\TOCFL A2 Questions Base"` to use a different A1 source folder. The terminal server listens on `127.0.0.1:8765` by default. The Windows launcher chooses a free local port.
 
 ## GitHub Pages
 
-GitHub Pages serves the self-contained build in `docs/`. To rebuild it after changing the site or replacing the local question bank, run the following from the repository.
+GitHub Pages serves the self-contained build in `docs/`. After editing files in `web/`, copy the site into `docs/` from the repository.
 
 ```powershell
-python -m pip install -r requirements.txt
-npm install --no-save pdf-lib@1.17.1
-python build_pages.py
+python build_pages.py --site-only
 ```
 
-Commit the rebuilt `docs/` and push to the publishing branch. The hosted site's exam draw, scoring, lookup, and PDF export run in the browser.
+Run `python build_pages.py --bank PATH` to rebuild A1 from a source folder. Run `python build_band_a.py PATH --ffmpeg PATH_TO_FFMPEG` to rebuild Band A from the official Traditional Chinese archives. Organize the extracted files by skill and part, for example `L_Picture Description/T/`, `L_Picture Description/MP3/`, and `L_Picture Description/Listening Script/`, with the corresponding answer key in `L_Picture Description/Answer.xlsx`. The import includes questions with available Traditional Chinese sheets. Optional `--metadata` files provide supplementary text or transcripts keyed by media ID such as `l-Q00092200`.
+
+Commit the rebuilt `docs/` to the publishing branch. The hosted site's exam draw, scoring, lookup, and PDF export run in the browser.
 
 ## Acknowledgement
 
-The questions, answer keys, and audio come from the publicly released question bank provided by the Steering Committee for the Test Of Proficiency–Huayu (SC-TOP). [Official TOCFL study resources](https://tocfl.edu.tw/tocfl/index.php/exam/study_resources/page/7)
+The questions, answer keys, and audio come from public materials provided by the Steering Committee for the Test Of Proficiency–Huayu (SC-TOP). [Official A1 study resources](https://tocfl.edu.tw/tocfl/index.php/exam/study_resources/page/7) · [Official Band A mock question bank](https://tocfl.edu.tw/tocfl/index.php/exam/test/page/1?pressBtn=%28%E9%A1%8C%E5%BA%AB%29)
 
-This site is for non-profit study and practice. The copyright contact and takedown statement are in the footer of the [published site](https://fangdongyzu.github.io/tocfl-A2-real-questions-bank/).
+This site is for non-profit study and practice. For copyright concerns, email [tristanlpd@gmail.com](mailto:tristanlpd@gmail.com) to request removal of the site.

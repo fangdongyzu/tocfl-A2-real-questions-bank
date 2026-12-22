@@ -60,7 +60,11 @@ GAP_BANDS = {
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/pages.js": ("pages.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/bank.json": ("bank.json", "application/json; charset=utf-8"),
+    "/bank-band-a.json": ("bank-band-a.json", "application/json; charset=utf-8"),
+    "/vendor/pdf-lib.min.js": ("vendor/pdf-lib.min.js", "text/javascript; charset=utf-8"),
 }
 RENDER_LOCK = threading.Lock()
 QUESTION_RENDER_SCALE = 2.3
@@ -165,6 +169,7 @@ class Bank:
             "part": question.part,
             "items": items,
             "choices": question.choices,
+            "grouped": len(question.answers) > 1,
             "audio": f"/media/{question.id}.mp3" if question.audio else None,
             "image": f"/media/{question.id}.png?items={','.join(map(str, items))}&v=2",
         }
@@ -521,10 +526,10 @@ class RequestHandler(BaseHTTPRequestHandler):
         route = urlsplit(self.path)
         bank = self.server.bank
         try:
-            if route.path == "/api/catalog":
+            if bank is not None and route.path == "/api/catalog":
                 self.send_json(bank.catalog)
                 return
-            if route.path == "/api/lookup":
+            if bank is not None and route.path == "/api/lookup":
                 matches = bank.lookup(parse_qs(route.query).get("code", [""])[0])
                 if matches:
                     self.send_json({"matches": matches})
@@ -534,13 +539,19 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
             if route.path in STATIC_FILES:
                 name, content_type = STATIC_FILES[route.path]
-                self.respond(HTTPStatus.OK, (ROOT / "web" / name).read_bytes(), content_type)
+                if bank is not None and name == "bank.json":
+                    self.send_json(self.server.a1_manifest)
+                    return
+                content = (ROOT / "docs" / name).read_bytes()
+                if bank is not None and name == "index.html":
+                    content = content.replace(b'<script src="./pages.js', b'<script data-local-bank src="./pages.js')
+                self.respond(HTTPStatus.OK, content, content_type)
                 return
             if route.path == "/favicon.ico":
                 self.respond(HTTPStatus.NO_CONTENT, b"", "image/x-icon")
                 return
             media = re.fullmatch(r"/media/([lr]-Q\d{8})\.(mp3|png)", route.path)
-            if media:
+            if bank is not None and media:
                 question = bank.questions.get(media[1])
                 if question and media[2] == "mp3" and question.audio:
                     self.send_audio(question.audio)
@@ -550,6 +561,14 @@ class RequestHandler(BaseHTTPRequestHandler):
                     items = validate_items(question, [int(index) for index in raw_items.split(",")])
                     self.respond(HTTPStatus.OK, question_image(question, items), "image/png",
                                  {"Cache-Control": "private, max-age=3600"})
+                    return
+            if re.fullmatch(r"/media/(?:band-a/)?[lr]-[DQ]\d{8}(?:-(?:[0-4]+|script))?\.(?:mp3|png)", route.path):
+                path = ROOT / "docs" / route.path.lstrip("/")
+                if path.is_file():
+                    if path.suffix == ".mp3":
+                        self.send_audio(path)
+                    else:
+                        self.respond(HTTPStatus.OK, path.read_bytes(), "image/png")
                     return
             self.send_json({"error": "Page not found."}, HTTPStatus.NOT_FOUND)
         except ValueError as error:
@@ -561,7 +580,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlsplit(self.path).path
-        if route not in {"/api/draw", "/api/grade", "/api/pdf"}:
+        if self.server.bank is None or route not in {"/api/draw", "/api/grade", "/api/pdf"}:
             self.send_json({"error": "Page not found."}, HTTPStatus.NOT_FOUND)
             return
         try:
@@ -595,9 +614,27 @@ def is_private_adapter(address):
     return ip.is_private and not (ip.is_loopback or ip.is_link_local or ip.is_unspecified)
 
 
+def local_manifest(bank):
+    published = json.loads((ROOT / "docs" / "bank.json").read_text(encoding="utf-8"))["questions"]
+    questions = {}
+    for question_id, question in bank.questions.items():
+        entry = {
+            "mode": question.mode,
+            "part": question.part,
+            "answers": question.answers,
+            "choices": question.choices,
+        }
+        reference = published.get(question_id, {})
+        for field in ("text", "transcript", "transcriptKind"):
+            if field in reference:
+                entry[field] = reference[field]
+        questions[question_id] = entry
+    return {"catalog": bank.catalog, "questions": questions}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bank", type=Path, default=DEFAULT_BANK, help="Path to the question bank folder.")
+    parser.add_argument("--bank", type=Path, help="Override the bundled A1 question bank with a source folder.")
     parser.add_argument("--port", type=int, default=8765, help="Local port. Use 0 for an available port.")
     parser.add_argument("--open", action="store_true", help="Open the exam site in your browser.")
     parser.add_argument("--lan", nargs="?", const="", metavar="IP",
@@ -610,12 +647,15 @@ def main():
             host = next((address for address in addresses if is_private_adapter(address)), None)
             if host is None:
                 raise ValueError("Connect the PC to Wi-Fi with a private IPv4 address, then start Wi-Fi mode again.")
-        bank = Bank(args.bank)
+        bank_path = args.bank or (DEFAULT_BANK if DEFAULT_BANK.is_dir() else None)
+        bank = Bank(bank_path) if bank_path else None
+        a1_manifest = local_manifest(bank) if bank else None
         server = ThreadingHTTPServer((host, args.port), RequestHandler)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Could not start TOCFL Practice. {error}\n")
     with server:
         server.bank = bank
+        server.a1_manifest = a1_manifest
         url = f"http://{host}:{server.server_port}/"
         print(f"TOCFL Practice is ready at {url}. Press Ctrl+C to stop.", flush=True)
         if args.lan is not None:

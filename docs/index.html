@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f8fc">
-  <title>TOCFL A2 Real Questions Bank</title>
-  <link rel="stylesheet" href="./style.css">
-  <script src="./pages.js" defer></script>
-  <script src="./app.js" defer></script>
+  <title>TOCFL Practice | A1 and Band A</title>
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script src="./pages.js?v=2" defer></script>
+  <script src="./app.js?v=2" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -18,7 +18,6 @@
       </a>
       <div class="header-actions">
         <a id="lookup-link" class="text-button lookup-link" href="#lookup"><span data-icon="search"></span> Question lookup</a>
-        <span class="level"><span class="level-dot"></span> Band A</span>
       </div>
     </div>
   </header>
@@ -27,11 +26,18 @@
     <section id="setup" aria-labelledby="setup-title">
       <div class="introduction">
         <h1 id="setup-title" tabindex="-1">Build your mock exam</h1>
-        <p>Choose Listening or Reading, then set the parts and question counts you want to practice.</p>
+        <p>Choose a question bank, a skill, and how many questions to draw from each part.</p>
       </div>
 
       <div class="layout">
         <div class="main-column">
+          <section class="bank-section">
+            <label for="question-set">Question bank</label>
+            <select id="question-set" class="bank-select">
+              <option value="a1" lang="zh-Hant">A1入門級公開考題</option>
+              <option value="band-a" lang="zh-Hant">模擬題庫Band A</option>
+            </select>
+          </section>
           <section class="skill-section" aria-labelledby="skill-title">
             <h2 id="skill-title">Exam skill</h2>
             <div id="skills" class="skill-options" role="group" aria-labelledby="skill-title"></div>
@@ -73,8 +79,7 @@
     <section id="exam" aria-labelledby="exam-title" hidden>
       <div class="exam-top">
         <button id="back-setup" class="text-button back-link" type="button"><span data-icon="arrow-left"></span> Exam setup</button>
-        <form id="pdf-form" action="/api/pdf" method="post" target="_blank" rel="noopener">
-          <input id="pdf-selection" type="hidden" name="selection">
+        <form id="pdf-form">
           <button class="button secondary" type="submit"><span data-icon="printer"></span> Print / save PDF</button>
         </form>
       </div>
@@ -127,12 +132,14 @@
             <audio id="question-audio" controls preload="metadata" aria-label="Question audio"></audio>
             <p id="audio-error" class="notice" role="alert" hidden>Audio could not load. Reopen this question to try again.</p>
           </div>
+          <p id="exam-items" class="selected-items" hidden></p>
           <div id="media-panel" class="question-media" aria-busy="false">
             <p id="media-status" role="status"></p>
             <img id="question-image" alt="" hidden>
             <button class="button secondary media-enlarge" type="button" hidden><span data-icon="expand"></span> Enlarge image</button>
           </div>
           <div id="answers" class="answers"></div>
+          <div id="exam-transcript"></div>
           <div class="exam-controls">
             <button id="previous-question" class="button secondary" type="button"><span data-icon="arrow-left"></span> Previous</button>
             <button id="next-question" class="button primary" type="button"><span id="next-label">Next</span><span data-icon="arrow-right"></span></button>
@@ -145,12 +152,18 @@
       <div class="introduction">
         <a id="lookup-back" class="text-button back-link" href="#"><span data-icon="arrow-left"></span> <span id="lookup-back-label">Back to practice</span></a>
         <h1 id="lookup-title" tabindex="-1">Question lookup</h1>
-        <p>Find a question and its correct answer using the original question code.</p>
+        <p>Search by question code or paste a phrase in Chinese.</p>
       </div>
       <form id="lookup-form" class="panel lookup-form" role="search">
-        <label for="lookup-query">Question code</label>
+        <label for="lookup-set">Question bank</label>
+        <select id="lookup-set" class="bank-select">
+          <option value="">Both question banks</option>
+          <option value="a1" lang="zh-Hant">A1入門級公開考題</option>
+          <option value="band-a" lang="zh-Hant">模擬題庫Band A</option>
+        </select>
+        <label for="lookup-query">Question code or phrase</label>
         <div class="lookup-field">
-          <input id="lookup-query" type="search" placeholder="e.g. Q00092200" spellcheck="false" autocapitalize="characters" enterkeyhint="search" maxlength="24" required>
+          <input id="lookup-query" type="search" placeholder="e.g. Q00092200 or 郵局" spellcheck="false" enterkeyhint="search" maxlength="200" required>
           <button class="button primary" type="submit"><span data-icon="search"></span> Find question</button>
         </div>
         <p id="lookup-status" class="lookup-status" role="status" hidden></p>
@@ -159,10 +172,9 @@
     </section>
     <footer class="page-footer">
       <span class="footer-brand">TOCFL Practice</span>
-      <span>Question bank · <span lang="zh-Hant">入門級</span></span>
       <div class="source-credit">
         <h2>Acknowledgement</h2>
-        <p>The questions, answer keys, and audio come from the publicly released question bank provided by the Steering Committee for the Test Of Proficiency–Huayu (SC-TOP). <a href="https://tocfl.edu.tw/tocfl/index.php/exam/study_resources/page/7">Official TOCFL study resources</a></p>
+        <p>I sourced the questions, answers, and audio from public materials provided by the Steering Committee for the Test Of Proficiency–Huayu (SC-TOP). <a href="https://tocfl.edu.tw/tocfl/index.php/exam/study_resources/page/7">A1 public questions</a> · <a href="https://tocfl.edu.tw/tocfl/index.php/exam/test/page/1?pressBtn=%28%E9%A1%8C%E5%BA%AB%29">Band A mock question bank</a></p>
         <p>This site is for non-profit study and practice.</p>
         <p>If you have a copyright concern, please email me at <a href="mailto:tristanlpd@gmail.com">tristanlpd@gmail.com</a> and I will take down the site.</p>
       </div>
@@ -194,7 +206,19 @@
           <ul class="lookup-answer-list"></ul>
         </div>
       </details>
+      <div class="lookup-transcript"></div>
     </article>
+  </template>
+
+  <template id="transcript-template">
+    <details class="transcript">
+      <summary>Listening transcript</summary>
+      <div class="transcript-body">
+        <p class="transcript-note"></p>
+        <p class="transcript-text" lang="zh-Hant" hidden></p>
+        <img class="transcript-image" alt="Listening transcript in Traditional Chinese" loading="lazy" hidden>
+      </div>
+    </details>
   </template>
 
   <dialog id="image-dialog" aria-labelledby="image-dialog-title">

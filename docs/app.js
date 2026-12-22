@@ -30,9 +30,13 @@ renderIcons(document);
 $("#summary-icon").innerHTML = icon("clipboard");
 const compactExam = window.matchMedia("(max-width: 740px)");
 
+const bankNames = { a1: "A1入門級公開考題", "band-a": "模擬題庫Band A" };
+const catalogs = {};
+let bankId = "a1";
 let catalog;
 let mode = "listening";
-const settings = {};
+const bankSettings = {};
+let settings;
 let starting = false;
 let grading = false;
 let exam = null;
@@ -48,18 +52,7 @@ function showError(selector, message = "") {
   notice.hidden = !message;
 }
 
-async function request(url, data) {
-  if (window.tocflPages) return window.tocflPages.request(url, data);
-  const options = data === undefined ? {} : {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  };
-  const response = await fetch(url, options);
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || "The request failed. Try again.");
-  return body;
-}
+const request = window.tocflPages.request;
 
 function renderView(moveFocus = false) {
   const lookingUp = window.location.hash === "#lookup";
@@ -104,22 +97,33 @@ function renderSkills() {
         <span class="skill-radio" aria-hidden="true"></span>
       </button>`;
   }).join("");
-  $("#skills").addEventListener("click", (event) => {
-    const selected = event.target.closest(".skill");
-    if (!selected || selected.dataset.mode === mode) return;
-    mode = selected.dataset.mode;
-    document.querySelectorAll(".skill").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button === selected));
-    });
-    showError("#setup-error");
-    renderParts();
-  });
 }
+
+$("#skills").addEventListener("click", (event) => {
+  const selected = event.target.closest(".skill");
+  if (!selected || selected.dataset.mode === mode || starting) return;
+  mode = selected.dataset.mode;
+  renderSkills();
+  $("#skills").querySelector('[aria-pressed="true"]').focus();
+  showError("#setup-error");
+  renderParts();
+});
+
+function selectBank() {
+  bankId = $("#question-set").value;
+  catalog = catalogs[bankId];
+  settings = bankSettings[bankId];
+  showError("#setup-error");
+  renderSkills();
+  renderParts();
+}
+
+$("#question-set").addEventListener("change", selectBank);
 
 function renderParts() {
   const container = $("#parts");
   container.innerHTML = catalog[mode].parts.map((part) => {
-    const description = part.id === "r-gap"
+    const description = part.available > part.sets
       ? `${part.available} blanks in ${part.sets} sets`
       : `${part.available} available`;
     return `
@@ -208,11 +212,13 @@ $("#start-exam").addEventListener("click", async () => {
   if (starting) return;
   showError("#setup-error");
   starting = true;
+  $("#question-set").disabled = true;
   $("#start-exam span").textContent = "Building exam…";
   renderSummary();
   try {
     const counts = Object.fromEntries(activeParts().map(({ id }) => [id, settings[id].count]));
-    exam = await request("/api/draw", { mode, counts });
+    exam = await request("/api/draw", { bankId, mode, counts });
+    exam.bankId = bankId;
     showError("#exam-error");
     responses = {};
     result = null;
@@ -224,7 +230,6 @@ $("#start-exam").addEventListener("click", async () => {
       nextNumber = entry.last + 1;
     }
     exam.total = nextNumber - 1;
-    $("#pdf-selection").value = JSON.stringify(selection());
     setQuestionListOpen(false);
     renderExamHeading();
     renderQuestion();
@@ -234,17 +239,17 @@ $("#start-exam").addEventListener("click", async () => {
     $("#setup-error").scrollIntoView({ block: "center" });
   } finally {
     starting = false;
+    $("#question-set").disabled = false;
     $("#start-exam span").textContent = "Start mock exam";
     renderSummary();
   }
 });
 
 function selection() {
-  return { entries: exam.entries.map(({ id, items }) => ({ id, items })) };
+  return { bankId: exam.bankId, entries: exam.entries.map(({ id, items }) => ({ id, items })) };
 }
 
 $("#pdf-form").addEventListener("submit", async (event) => {
-  if (!window.tocflPages) return;
   event.preventDefault();
   const button = event.currentTarget.querySelector('button[type="submit"]');
   const label = button.lastChild;
@@ -253,7 +258,7 @@ $("#pdf-form").addEventListener("submit", async (event) => {
   label.textContent = " Building PDF…";
   showError("#pdf-error");
   try {
-    await window.tocflPages.openPdf(exam, catalog);
+    await window.tocflPages.openPdf(exam, catalogs[exam.bankId]);
   } catch (error) {
     showError("#pdf-error", error.message);
   } finally {
@@ -266,7 +271,7 @@ function renderExamHeading() {
   const skill = catalog[exam.mode].title;
   const parts = new Set(exam.entries.map(({ part }) => part)).size;
   $("#exam-title").textContent = `${skill} mock exam`;
-  $("#exam-subtitle").textContent = `${exam.total} ${exam.total === 1 ? "question" : "questions"} · ${parts} exam ${parts === 1 ? "part" : "parts"}`;
+  $("#exam-subtitle").textContent = `${bankNames[exam.bankId]} · ${exam.total} ${exam.total === 1 ? "question" : "questions"} · ${parts} ${parts === 1 ? "part" : "parts"}`;
   $("#results").hidden = !result;
   if (result) {
     const unanswered = result.total - result.answered;
@@ -298,6 +303,26 @@ function loadQuestionAudio(panel, url) {
     audio.removeAttribute("src");
     audio.load();
   }
+}
+
+function showTranscript(container, entry) {
+  container.replaceChildren();
+  if (!entry.audio) return;
+  const transcript = $("#transcript-template").content.firstElementChild.cloneNode(true);
+  const note = transcript.querySelector(".transcript-note");
+  const text = transcript.querySelector(".transcript-text");
+  const image = transcript.querySelector(".transcript-image");
+  note.textContent = entry.transcriptKind === "automatic"
+    ? "Automatic transcript. Check the audio for exact wording."
+    : entry.transcript || entry.transcriptImage ? "Official listening script" : "A transcript is unavailable for this recording.";
+  if (entry.transcript) {
+    text.textContent = entry.transcript;
+    text.hidden = false;
+  } else if (entry.transcriptImage) {
+    image.src = entry.transcriptImage;
+    image.hidden = false;
+  }
+  container.append(transcript);
 }
 
 function loadQuestionImage(panel, url, alt) {
@@ -351,7 +376,7 @@ $("#zoom-image").addEventListener("click", () => {
 function renderQuestion() {
   const entry = exam.entries[current];
   const part = catalog[exam.mode].parts.find(({ id }) => id === entry.part);
-  const gap = part.id === "r-gap";
+  const grouped = entry.grouped;
   const [, code] = entry.id.split("-");
   $("#question-part").textContent = part.title;
   $("#question-label").textContent = `${entry.first === entry.last ? "Question" : "Questions"} ${rangeLabel(entry)}`;
@@ -362,7 +387,11 @@ function renderQuestion() {
   $("#next-label").textContent = current < exam.entries.length - 1 || result ? "Next" : "Review & finish";
 
   loadQuestionAudio($("#audio-panel"), entry.audio);
-  const alt = gap ? "Shared illustration and selected blanks in Traditional Chinese" : `${part.title} question sheet`;
+  showTranscript($("#exam-transcript"), entry);
+  const selectedItems = $("#exam-items");
+  selectedItems.hidden = !entry.fullSheet;
+  selectedItems.textContent = entry.fullSheet ? `Answer only ${entry.items.length === 1 ? "blank" : "blanks"} ${entry.items.map((item) => item + 1).join(", ")}.` : "";
+  const alt = entry.questionText || `${part.title} question sheet`;
   loadQuestionImage($("#media-panel"), entry.image, alt);
 
   $("#answers").innerHTML = entry.items.map((index, offset) => {
@@ -377,7 +406,7 @@ function renderQuestion() {
           <span>${letter}</span>
         </label>`;
     }).join("");
-    const label = gap ? `Question ${entry.first + offset} · Blank ${index + 1}` : "Your answer";
+    const label = grouped ? `Question ${entry.first + offset} · Blank ${index + 1}` : "Your answer";
     const feedback = correct ? `<p class="answer-feedback">Correct answer <strong>${correct}</strong>${chosen ? ` · You chose ${chosen}` : " · Unanswered"}</p>` : "";
     return `<fieldset><legend>${label}</legend><div class="answer-choices">${choices}</div>${feedback}</fieldset>`;
   }).join("");
@@ -449,7 +478,7 @@ $("#new-test").addEventListener("click", returnToSetup);
 
 function renderLookupResult(entry) {
   const card = $("#lookup-card").content.firstElementChild.cloneNode(true);
-  card.querySelector(".question-part").textContent = `${entry.skill} · ${entry.partTitle}`;
+  card.querySelector(".question-part").textContent = `${bankNames[entry.bankId]} · ${entry.skill} · ${entry.partTitle}`;
   card.querySelector(".lookup-result-code").textContent = entry.code;
   const multiple = entry.answers.length > 1;
   card.querySelector(".lookup-answer-panel h3").textContent = multiple ? "Correct answers" : "Correct answer";
@@ -466,7 +495,8 @@ function renderLookupResult(entry) {
   $("#lookup-results").append(card);
   renderIcons(card);
   loadQuestionAudio(card.querySelector(".audio-panel"), entry.audio);
-  loadQuestionImage(card.querySelector(".question-media"), entry.image, `${entry.partTitle} question sheet ${entry.code}`);
+  showTranscript(card.querySelector(".lookup-transcript"), entry);
+  loadQuestionImage(card.querySelector(".question-media"), entry.image, entry.questionText || `${entry.partTitle} question sheet ${entry.code}`);
 }
 
 $("#lookup-form").addEventListener("submit", async (event) => {
@@ -481,10 +511,11 @@ $("#lookup-form").addEventListener("submit", async (event) => {
   status.textContent = "Looking up question…";
   try {
     const code = $("#lookup-query").value.trim();
-    const { matches } = await request(`/api/lookup?code=${encodeURIComponent(code)}`);
+    const { matches, total } = await request("/api/lookup", { query: code, bankId: $("#lookup-set").value });
     if (lookup !== lookupRequest) return;
     matches.forEach(renderLookupResult);
-    status.textContent = matches.length === 1 ? "1 matching question." : `${matches.length} matching questions.`;
+    status.textContent = total > matches.length ? `Showing ${matches.length} of ${total} matches. Add a few more words to narrow your search.`
+      : total === 1 ? "1 matching question." : `${total} matching questions.`;
   } catch (error) {
     if (lookup !== lookupRequest) return;
     status.textContent = error.message;
@@ -531,14 +562,18 @@ $("#finish-dialog").addEventListener("close", async (event) => {
 
 async function initialize() {
   try {
-    catalog = await request("/api/catalog");
-    for (const skill of Object.values(catalog)) {
-      for (const part of skill.parts) {
-        settings[part.id] = { enabled: true, count: Math.min(5, part.available) };
+    $("#question-set").disabled = true;
+    await Promise.all(Object.keys(bankNames).map(async (id) => {
+      catalogs[id] = await request("/api/catalog", { bankId: id });
+      bankSettings[id] = {};
+      for (const skill of Object.values(catalogs[id])) {
+        for (const part of skill.parts) {
+          bankSettings[id][part.id] = { enabled: true, count: Math.min(5, part.available) };
+        }
       }
-    }
-    renderSkills();
-    renderParts();
+    }));
+    $("#question-set").disabled = false;
+    selectBank();
   } catch (error) {
     $("#parts .loading").textContent = "The question bank could not load. Reload the page to try again.";
     showError("#setup-error", error.message);

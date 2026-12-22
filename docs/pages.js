@@ -1,30 +1,43 @@
 "use strict";
 
 window.tocflPages = (() => {
-  let bankLoad;
+  const bankLoads = new Map();
+  const bankFiles = { a1: "./bank.json?v=2", "band-a": "./bank-band-a.json" };
+  const usesLocalA1 = document.querySelector("script[data-local-bank]") !== null;
   let pdfLibrary;
 
-  function loadBank() {
-    bankLoad ??= fetch("./bank.json").then((response) => {
-      if (!response.ok) throw new Error("The published question bank could not load.");
-      return response.json();
-    }).catch((error) => {
-      bankLoad = undefined;
-      throw error;
-    });
-    return bankLoad;
+  function loadBank(id) {
+    if (!bankLoads.has(id)) {
+      const load = fetch(bankFiles[id]).then((response) => {
+        if (!response.ok) throw new Error("The question bank could not load.");
+        return response.json();
+      }).catch((error) => {
+        bankLoads.delete(id);
+        throw error;
+      });
+      bankLoads.set(id, load);
+    }
+    return bankLoads.get(id);
   }
 
-  function describe(id, question, items) {
-    const suffix = question.answers.length > 1 ? `-${items.join("")}` : "";
+  function describe(bankId, id, question, items) {
+    const grouped = question.answers.length > 1;
+    const suffix = grouped && bankId === "a1" ? `-${items.join("")}` : "";
+    const base = bankId === "a1" ? `./media/${id}` : `./media/band-a/${id}`;
+    const image = usesLocalA1 && bankId === "a1" ? `${base}.png?items=${items.join(",")}` : `${base}${suffix}.png`;
     return {
-      id, part: question.part, items, choices: question.choices,
-      image: `./media/${id}${suffix}.png`,
-      audio: question.mode === "listening" ? `./media/${id}.mp3` : null,
+      id, bankId, part: question.part, items, choices: question.choices, grouped,
+      fullSheet: bankId === "band-a" && grouped && items.length < question.answers.length,
+      image,
+      audio: question.mode === "listening" ? `${base}.mp3` : null,
+      questionText: question.text,
+      transcript: question.transcript,
+      transcriptKind: question.transcriptKind,
+      transcriptImage: question.transcriptImage ? `${base}-script.png` : null,
     };
   }
 
-  function draw(bank, { mode, counts }) {
+  function draw(bank, { bankId, mode, counts }) {
     const skill = bank.catalog[mode];
     if (!skill) throw new Error("Choose Listening or Reading.");
     const entries = [];
@@ -44,7 +57,7 @@ window.tocflPages = (() => {
           const pickItem = offset + Math.floor(Math.random() * (items.length - offset));
           [items[offset], items[pickItem]] = [items[pickItem], items[offset]];
         }
-        entries.push(describe(pool[index], question, items.slice(0, size).sort((a, b) => a - b)));
+        entries.push(describe(bankId, pool[index], question, items.slice(0, size).sort((a, b) => a - b)));
         remaining -= size;
       }
     }
@@ -52,25 +65,47 @@ window.tocflPages = (() => {
     return { mode, entries };
   }
 
-  function lookup(bank, query) {
-    const match = /^(?:([LR])-)?Q?([0-9]{1,8})$/.exec(query.trim().toUpperCase());
-    if (!match) throw new Error("Enter a question code such as Q00092200.");
-    const code = `Q${match[2].padStart(8, "0")}`;
-    const prefixes = match[1] ? [match[1].toLowerCase()] : ["l", "r"];
-    const matches = [];
-    for (const prefix of prefixes) {
-      const id = `${prefix}-${code}`;
-      const question = bank.questions[id];
-      if (!question) continue;
-      const answers = [...question.answers];
-      matches.push({
-        ...describe(id, question, answers.map((_, index) => index)),
-        code, answers, skill: bank.catalog[question.mode].title,
-        partTitle: bank.catalog[question.mode].parts.find((part) => part.id === question.part).title,
-      });
+  function searchText(value) {
+    return (value ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  }
+
+  function matchingIds(bank, query) {
+    const code = /^(?:([LR])-)?([QD])?([0-9]{1,8})$/i.exec(query);
+    if (code) {
+      const [, skill, type, digits] = code;
+      const prefixes = skill ? [skill.toLowerCase()] : ["l", "r"];
+      const types = type ? [type.toUpperCase()] : ["Q", "D"];
+      return prefixes.flatMap((prefix) => types.map((letter) => `${prefix}-${letter}${digits.padStart(8, "0")}`))
+        .filter((id) => Object.hasOwn(bank.questions, id));
     }
-    if (matches.length === 0) throw new Error("No question matched that code. Check the code and try again.");
-    return { matches };
+    const needle = searchText(query);
+    if (needle.length < 2) throw new Error("Enter a question code or at least two characters.");
+    return Object.entries(bank.questions).filter(([, question]) => (
+      searchText(question.text).includes(needle) || searchText(question.transcript).includes(needle)
+    )).map(([id]) => id);
+  }
+
+  async function lookup({ query, bankId }) {
+    const value = query.trim().normalize("NFKC");
+    const matches = [];
+    let total = 0;
+    const limit = 12;
+    for (const id of bankId ? [bankId] : Object.keys(bankFiles)) {
+      const bank = await loadBank(id);
+      const ids = matchingIds(bank, value);
+      total += ids.length;
+      for (const key of ids.slice(0, limit - matches.length)) {
+        const question = bank.questions[key];
+        const answers = [...question.answers];
+        matches.push({
+          ...describe(id, key, question, answers.map((_, index) => index)),
+          code: key.slice(2), answers, skill: bank.catalog[question.mode].title,
+          partTitle: bank.catalog[question.mode].parts.find((part) => part.id === question.part).title,
+        });
+      }
+    }
+    if (!total) throw new Error("No questions matched. Try another code or a shorter phrase.");
+    return { matches, total };
   }
 
   function grade(bank, { entries, responses }) {
@@ -90,12 +125,11 @@ window.tocflPages = (() => {
   }
 
   async function request(path, data) {
-    const url = new URL(path, location.href);
-    const bank = await loadBank();
-    switch (url.pathname) {
+    if (path === "/api/lookup") return lookup(data);
+    const bank = await loadBank(data.bankId);
+    switch (path) {
       case "/api/catalog": return bank.catalog;
       case "/api/draw": return draw(bank, data);
-      case "/api/lookup": return lookup(bank, url.searchParams.get("code") ?? "");
       case "/api/grade": return grade(bank, data);
       default: throw new Error("This operation is unavailable.");
     }
@@ -129,7 +163,8 @@ window.tocflPages = (() => {
     const rule = rgb(0.78, 0.8, 0.85);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
     const regular = await pdf.embedFont(StandardFonts.Helvetica);
-    pdf.setTitle(`TOCFL A ${skill.title} Mock Exam`);
+    const source = exam.bankId === "a1" ? "A1 Public Questions" : "Band A Mock Bank";
+    pdf.setTitle(`TOCFL ${source} - ${skill.title}`);
 
     let page;
     let pen = top;
@@ -144,7 +179,7 @@ window.tocflPages = (() => {
       if (!page || pen - 17 - size.height < bottom) {
         page = pdf.addPage(PageSizes.A4);
         pen = top;
-        page.drawText(`TOCFL A / ${skill.title} Mock Exam`, { x: margin, y: height - 29, font: bold, size: 11, color: ink });
+        page.drawText(`TOCFL ${source} / ${skill.title} Mock Exam`, { x: margin, y: height - 29, font: bold, size: 11, color: ink });
         page.drawLine({ start: { x: margin, y: height - 37 }, end: { x: width - margin, y: height - 37 }, thickness: 0.5, color: rule });
         page.drawText(`Page ${pdf.getPageCount()}`, { x: width - margin - 26, y: 18, font: regular, size: 8, color: ink });
         if (exam.mode === "listening") {
@@ -155,7 +190,8 @@ window.tocflPages = (() => {
       }
       const number = entry.first === entry.last ? `Question ${entry.first}` : `Questions ${entry.first}-${entry.last}`;
       const part = skill.parts.find(({ id }) => id === entry.part).title;
-      page.drawText(`${number} | ${entry.id.split("-")[1]}`, { x: margin, y: pen - 8, font: bold, size: 10, color: ink });
+      const blanks = entry.fullSheet ? ` | Blanks ${entry.items.map((item) => item + 1).join(", ")}` : "";
+      page.drawText(`${number} | ${entry.id.slice(2)}${blanks}`, { x: margin, y: pen - 8, font: bold, size: 10, color: ink });
       page.drawText(part, { x: width - margin - regular.widthOfTextAtSize(part, 9), y: pen - 8, font: regular, size: 9, color: ink });
       pen -= 17 + size.height;
       page.drawImage(image, { x: margin + 4, y: pen, ...size });
@@ -179,7 +215,7 @@ window.tocflPages = (() => {
       } else {
         const download = document.createElement("a");
         download.href = url;
-        download.download = `tocfl-a-${exam.mode}-mock.pdf`;
+        download.download = `tocfl-${exam.bankId}-${exam.mode}-mock.pdf`;
         document.body.append(download);
         download.click();
         download.remove();
