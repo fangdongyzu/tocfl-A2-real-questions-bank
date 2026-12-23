@@ -137,7 +137,7 @@ function renderParts() {
         </label>
         <div class="stepper">
           <button class="minus" type="button" aria-label="Fewer ${part.title} questions">${icon("minus")}</button>
-          <input class="part-count" aria-label="${part.title} question count" type="number" inputmode="numeric" min="1" max="${part.available}" step="1">
+          <input class="part-count" aria-label="${part.title} question count" type="number" inputmode="numeric" min="0" max="${part.available}" step="1">
           <button class="plus" type="button" aria-label="More ${part.title} questions">${icon("plus")}</button>
         </div>
       </div>`;
@@ -150,7 +150,7 @@ function renderParts() {
     const minus = row.querySelector(".minus");
     const plus = row.querySelector(".plus");
     const updateCount = (count) => {
-      state.count = Math.min(part.available, Math.max(1, count));
+      state.count = Math.min(part.available, Math.max(0, count));
       updatePart(part, row);
       renderSummary();
     };
@@ -164,7 +164,7 @@ function renderParts() {
     input.addEventListener("input", () => {
       if (input.validity.valid && Number.isInteger(input.valueAsNumber)) {
         state.count = input.valueAsNumber;
-        minus.disabled = state.count <= 1;
+        minus.disabled = state.count <= 0;
         plus.disabled = state.count >= part.available;
         renderSummary();
       }
@@ -183,13 +183,13 @@ function updatePart(part, row) {
   row.querySelector(".part-check").checked = state.enabled;
   row.querySelector(".part-count").value = state.count;
   row.querySelector(".part-count").disabled = !state.enabled;
-  row.querySelector(".minus").disabled = !state.enabled || state.count <= 1;
+  row.querySelector(".minus").disabled = !state.enabled || state.count <= 0;
   row.querySelector(".plus").disabled = !state.enabled || state.count >= part.available;
   row.classList.toggle("excluded", !state.enabled);
 }
 
 function renderSummary() {
-  const parts = activeParts();
+  const parts = activeParts().filter((part) => settings[part.id].count > 0);
   $("#summary-mode").textContent = `${catalog[mode].title} · ${parts.length} ${parts.length === 1 ? "part" : "parts"}`;
   $("#summary-parts").innerHTML = parts.length
     ? parts.map((part) => `<li><span>${part.title}</span><strong>${settings[part.id].count}</strong></li>`).join("")
@@ -199,7 +199,7 @@ function renderSummary() {
   $("#start-exam").disabled = starting || total === 0;
   const toggle = $("#toggle-parts");
   toggle.disabled = false;
-  toggle.textContent = parts.length === catalog[mode].parts.length ? "Clear all" : "Select all";
+  toggle.textContent = activeParts().length === catalog[mode].parts.length ? "Clear all" : "Select all";
 }
 
 $("#toggle-parts").addEventListener("click", () => {
