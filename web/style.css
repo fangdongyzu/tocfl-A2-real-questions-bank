@@ -277,8 +277,8 @@ h2 { font-size: 19px; font-weight: 720; letter-spacing: -0.027em; line-height: 1
 .question-heading { display: flex; justify-content: space-between; align-items: end; gap: 10px; margin-bottom: 14px; }
 .question-part { color: var(--primary-dark); font-size: 12px; font-weight: 710; margin-bottom: 5px; }
 .question-heading h2 { font-size: 25px; }
-.question-code { color: var(--muted); font-size: 0.64em; font-weight: 500; white-space: nowrap; }
-.question-code code { color: var(--ink); font-weight: 650; }
+.question-code { color: var(--muted); font-size: inherit; font-weight: 500; white-space: nowrap; }
+.question-code code { color: var(--ink); font-size: inherit; font-weight: 650; }
 .question-step { color: var(--muted); font-size: 13px; padding-bottom: 3px; white-space: nowrap; }
 .audio-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 14px; padding: 12px 13px; background: #f5f3ff; border-radius: 10px; }
 .audio-label { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 690; color: var(--primary-dark); }
