@@ -30,7 +30,7 @@ renderIcons(document);
 $("#summary-icon").innerHTML = icon("clipboard");
 const compactExam = window.matchMedia("(max-width: 740px)");
 
-const bankNames = { a1: "A1入門級公開考題", "band-a": "模擬題庫Band A" };
+const bankNames = { a1: "A1 Real Questions", "band-a": "A1 & A2 Mock Questions" };
 const catalogs = {};
 let bankId = "a1";
 let catalog;
