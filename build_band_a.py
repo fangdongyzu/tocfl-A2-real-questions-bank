@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -52,13 +53,25 @@ def answer_keys(path):
     return records
 
 
-def render_sheet(source, output, allow_text_only=False):
+def render_sheet(source, output, allow_text_only=False, find_number=False):
+    number_box = None
     with pypdfium2.PdfDocument(source) as document:
         with closing(document[0]) as page, closing(page.get_textpage()) as text_page:
             content = text_page.get_text_bounded().strip()
             content = re.sub(r"^1\.[ \t]*(?:\n|$)", "", content.replace("\r\n", "\n")).strip()
             if allow_text_only and content:
-                return content
+                return content, None
+            if find_number:
+                with closing(text_page.search("1.")) as search:
+                    match = search.get_next()
+                    if match is None or search.get_next() is not None:
+                        raise ValueError(f"Expected one question number in {source}.")
+                boxes = [text_page.get_charbox(index) for index in range(match[0], match[0] + match[1])]
+                number_box = (
+                    min(box[0] for box in boxes), min(box[1] for box in boxes),
+                    max(box[2] for box in boxes), max(box[3] for box in boxes),
+                )
+                page_width, page_height = page.get_size()
             with closing(page.render(scale=QUESTION_RENDER_SCALE)) as bitmap:
                 image = bitmap.to_pil().convert("RGB")
 
@@ -68,10 +81,19 @@ def render_sheet(source, output, allow_text_only=False):
         raise ValueError(f"Could not find question content in {source}.")
     left, top, right, bottom = box
     padding = 12
-    image = image.crop((max(0, left - padding), max(0, top - padding),
-                        min(image.width, right + padding), min(image.height, bottom + padding)))
+    crop = (max(0, left - padding), max(0, top - padding),
+            min(image.width, right + padding), min(image.height, bottom + padding))
+    if number_box:
+        _, number_bottom, number_right, number_top = number_box
+        scale_x, scale_y = image.width / page_width, image.height / page_height
+        number_box = [
+            0, max(0, math.floor((page_height - number_top) * scale_y - crop[1]) - 2),
+            math.ceil(number_right * scale_x - crop[0]) + 2,
+            math.ceil((page_height - number_bottom) * scale_y - crop[1]) + 2,
+        ]
+    image = image.crop(crop)
     image.quantize(colors=96, method=Image.Quantize.MEDIANCUT).save(output, optimize=True)
-    return content
+    return content, number_box
 
 
 def export_audio(source, destination, ffmpeg):
@@ -120,13 +142,17 @@ def build(source, ffmpeg=None, metadata=None):
                 if mode == "listening" and (code not in tracks or code not in scripts):
                     raise ValueError(f"Missing audio or listening script for {title} {code}.")
                 question = {"mode": mode, "part": part, "answers": answers, "choices": choices}
-                embedded = render_sheet(sheets[code], media / f"{question_id}.png")
+                embedded, number_box = render_sheet(
+                    sheets[code], media / f"{question_id}.png", find_number=part == "r-comprehension",
+                )
+                if number_box:
+                    question["numberBox"] = number_box
                 content = embedded or metadata.get(question_id, {}).get("text") or previous.get(question_id, {}).get("text")
                 if content:
                     question["text"] = content
                 if mode == "listening":
                     audio_jobs.append((tracks[code], media / f"{question_id}.mp3", ffmpeg))
-                    transcript = render_sheet(scripts[code], media / f"{question_id}-script.png", allow_text_only=True)
+                    transcript, _ = render_sheet(scripts[code], media / f"{question_id}-script.png", allow_text_only=True)
                     if transcript:
                         question["transcript"] = transcript
                     else:

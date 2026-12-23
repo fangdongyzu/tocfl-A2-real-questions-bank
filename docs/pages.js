@@ -2,7 +2,7 @@
 
 window.tocflPages = (() => {
   const bankLoads = new Map();
-  const bankFiles = { a1: "./bank.json?v=4", "band-a": "./bank-band-a.json?v=4" };
+  const bankFiles = { a1: "./bank.json?v=4", "band-a": "./bank-band-a.json?v=8" };
   const usesLocalA1 = document.querySelector("script[data-local-bank]") !== null;
   let pdfLibrary;
 
@@ -29,6 +29,9 @@ window.tocflPages = (() => {
       id, bankId, part: question.part, items, choices: question.choices, grouped,
       fullSheet: bankId === "band-a" && grouped && items.length < question.answers.length,
       image,
+      numberBox: question.numberBox ?? (bankId === "band-a" && (
+        question.mode === "listening" || ["r-sentence", "r-picture"].includes(question.part)
+      ) ? [0, 0, 48, 48] : null),
       audio: question.mode === "listening" ? `${base}.mp3` : null,
       questionText: question.text,
       transcript: question.transcript,
@@ -195,12 +198,12 @@ window.tocflPages = (() => {
       page.drawText(part, { x: width - margin - regular.widthOfTextAtSize(part, 9), y: pen - 8, font: regular, size: 9, color: ink });
       pen -= 17 + size.height;
       page.drawImage(image, { x: margin + 4, y: pen, ...size });
-      if (exam.bankId === "band-a" && exam.mode === "listening") {
-        // The cropped source sheets reserve this corner for their original "1.".
-        const numberSize = 42 * size.width / image.width;
+      if (entry.numberBox) {
+        const [left, top, right, bottom] = entry.numberBox;
+        const scale = size.width / image.width;
         page.drawRectangle({
-          x: margin + 4, y: pen + size.height - numberSize,
-          width: numberSize, height: numberSize, color: rgb(1, 1, 1),
+          x: margin + 4 + left * scale, y: pen + size.height - bottom * scale,
+          width: (right - left) * scale, height: (bottom - top) * scale, color: rgb(1, 1, 1),
         });
       }
       pen -= 8;

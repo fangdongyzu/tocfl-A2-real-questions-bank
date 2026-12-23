@@ -336,11 +336,12 @@ function loadQuestionImage(panel, entry, alt) {
   status.textContent = "Loading question…";
   image.alt = alt;
   image.onload = () => {
-    if (entry.bankId === "band-a" && entry.audio) {
-      // Match the 42px source-number corner masked in the PDF export.
-      const width = 42 * 100 / image.naturalWidth;
-      const height = 42 * 100 / image.naturalHeight;
-      image.style.clipPath = `polygon(${width}% 0, 100% 0, 100% 100%, 0 100%, 0 ${height}%, ${width}% ${height}%)`;
+    if (entry.numberBox) {
+      const [, top, right, bottom] = entry.numberBox;
+      const width = right * 100 / image.naturalWidth;
+      const topEdge = top * 100 / image.naturalHeight;
+      const bottomEdge = bottom * 100 / image.naturalHeight;
+      image.style.clipPath = `polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 ${bottomEdge}%, ${width}% ${bottomEdge}%, ${width}% ${topEdge}%, 0 ${topEdge}%)`;
     } else {
       image.style.clipPath = "";
     }
