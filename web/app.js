@@ -325,7 +325,7 @@ function showTranscript(container, entry) {
   container.append(transcript);
 }
 
-function loadQuestionImage(panel, url, alt) {
+function loadQuestionImage(panel, entry, alt) {
   const image = panel.querySelector("img");
   const status = panel.querySelector('[role="status"]');
   const enlarge = panel.querySelector(".media-enlarge");
@@ -336,6 +336,14 @@ function loadQuestionImage(panel, url, alt) {
   status.textContent = "Loading question…";
   image.alt = alt;
   image.onload = () => {
+    if (entry.bankId === "band-a" && entry.audio) {
+      // Match the 42px source-number corner masked in the PDF export.
+      const width = 42 * 100 / image.naturalWidth;
+      const height = 42 * 100 / image.naturalHeight;
+      image.style.clipPath = `polygon(${width}% 0, 100% 0, 100% 100%, 0 100%, 0 ${height}%, ${width}% ${height}%)`;
+    } else {
+      image.style.clipPath = "";
+    }
     image.hidden = false;
     enlarge.hidden = false;
     status.hidden = true;
@@ -346,7 +354,7 @@ function loadQuestionImage(panel, url, alt) {
     status.textContent = "Question sheet could not load. Try again.";
     panel.setAttribute("aria-busy", "false");
   };
-  image.src = url;
+  image.src = entry.image;
 }
 
 function setImageZoom(zoomed) {
@@ -363,6 +371,7 @@ $(".page").addEventListener("click", (event) => {
   const image = $("#enlarged-image");
   image.src = source.currentSrc;
   image.alt = source.alt;
+  image.style.clipPath = source.style.clipPath;
   image.style.setProperty("--fit-width", `${source.naturalWidth}px`);
   image.style.setProperty("--zoom-width", `${Math.max(source.naturalWidth, 2 * source.clientWidth, 640)}px`);
   $("#image-dialog").showModal();
@@ -392,7 +401,7 @@ function renderQuestion() {
   selectedItems.hidden = !entry.fullSheet;
   selectedItems.textContent = entry.fullSheet ? `Answer only ${entry.items.length === 1 ? "blank" : "blanks"} ${entry.items.map((item) => item + 1).join(", ")}.` : "";
   const alt = entry.questionText || `${part.title} question sheet`;
-  loadQuestionImage($("#media-panel"), entry.image, alt);
+  loadQuestionImage($("#media-panel"), entry, alt);
 
   $("#answers").innerHTML = entry.items.map((index, offset) => {
     const key = answerKey(entry, index);
@@ -496,7 +505,7 @@ function renderLookupResult(entry) {
   renderIcons(card);
   loadQuestionAudio(card.querySelector(".audio-panel"), entry.audio);
   showTranscript(card.querySelector(".lookup-transcript"), entry);
-  loadQuestionImage(card.querySelector(".question-media"), entry.image, entry.questionText || `${entry.partTitle} question sheet ${entry.code}`);
+  loadQuestionImage(card.querySelector(".question-media"), entry, entry.questionText || `${entry.partTitle} question sheet ${entry.code}`);
 }
 
 $("#lookup-form").addEventListener("submit", async (event) => {
