@@ -24,8 +24,8 @@ PARTS = {
         ("l-dialogue", "Dialogue", "對話", "ABCD"),
     ],
     "reading": [
-        ("r-picture", "Picture Description", "看圖釋義", "ABC"),
         ("r-sentence", "Sentence Comprehension", "單句理解", "ABC"),
+        ("r-picture", "Picture Description", "看圖釋義", "ABC"),
         ("r-gap", "Gap Filling", "選詞填空", "ABC"),
         ("r-paragraph", "Paragraph Completion", "完成段落", "ABCDEF"),
         ("r-comprehension", "Reading Comprehension", "閱讀理解", "ABCD"),

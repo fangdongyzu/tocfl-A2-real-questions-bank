@@ -2,7 +2,7 @@
 
 window.tocflPages = (() => {
   const bankLoads = new Map();
-  const bankFiles = { a1: "./bank.json?v=2", "band-a": "./bank-band-a.json" };
+  const bankFiles = { a1: "./bank.json?v=4", "band-a": "./bank-band-a.json?v=4" };
   const usesLocalA1 = document.querySelector("script[data-local-bank]") !== null;
   let pdfLibrary;
 

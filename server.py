@@ -40,8 +40,8 @@ PARTS = {
         ("l-multiple", "Multiple-round Dialogue", "對話理解", "L", 3),
     ],
     "reading": [
-        ("r-picture", "Picture Description", "看圖釋義", "R", 3),
         ("r-sentence", "Sentence Comprehension", "單句理解", "R", 3),
+        ("r-picture", "Picture Description", "看圖釋義", "R", 3),
         ("r-gap", "Gap Filling", "選詞填空", "R", 3),
         ("r-comprehension", "Reading Comprehension", "短文閱讀", "R", 4),
     ],
